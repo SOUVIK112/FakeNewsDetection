@@ -142,7 +142,7 @@ result.innerHTML = `
     try {
 
         const response = await fetch(
-            "http://127.0.0.1:5000/api/predict-text",
+    "/api/predict-text",
             {
 
                 method: "POST",
@@ -312,7 +312,7 @@ async function verifyContent() {
     try {
 
         const response = await fetch(
-            "http://127.0.0.1:5000/api/verify",
+             "/api/verify",
             {
 
                 method: "POST",

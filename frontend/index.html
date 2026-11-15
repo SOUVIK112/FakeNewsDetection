@@ -1,0 +1,176 @@
+
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>AI Fake News & Video Detector</title>
+
+    <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+
+    <!-- Header -->
+    <header>
+        <div class="logo">Truth<span>Check AI</span></div>
+
+        <nav>
+            <a href="#home">Home</a>
+            <a href="#detector">Verify News</a>
+            <a href="#about">About</a>
+        </nav>
+    </header>
+
+
+    <!-- Hero Section -->
+    <section class="hero" id="home">
+
+        <h1>AI Fake News & Video Detector</h1>
+
+        <p>
+            Detect potentially fake news and misleading videos
+            using Artificial Intelligence.
+        </p>
+
+        <a href="#detector" class="start-btn">
+            Start Verification
+        </a>
+
+    </section>
+
+
+    <!-- Detection Section -->
+    <section class="detector" id="detector">
+
+        <h2>Verify News or Video</h2>
+
+        <p class="subtitle">
+            Analyze news text or submit a social media URL.
+        </p>
+
+
+        <div class="form-box">
+
+            <!-- Content Type -->
+            <label for="contentType">
+                Select Content Type
+            </label>
+
+            <select id="contentType">
+
+                <option value="news">
+                    News Article
+                </option>
+
+                <option value="video">
+                    Social Media Video
+                </option>
+
+            </select>
+
+
+            <!-- Platform -->
+            <label for="platform">
+                Select Platform
+            </label>
+
+            <select id="platform">
+
+                <option value="website">
+                    News Website
+                </option>
+
+            </select>
+
+
+            <!-- URL Input -->
+            <label for="url">
+                Enter News or Video URL
+            </label>
+
+            <input
+                type="url"
+                id="url"
+                placeholder="Paste your URL here..."
+            >
+
+
+            <!-- News Text Input -->
+            <label for="newsText">
+                Or Paste News Article Text
+            </label>
+
+            <textarea
+                id="newsText"
+                placeholder="Paste the complete news article text here..."
+                rows="7"
+            ></textarea>
+
+
+            <!-- Prediction Button -->
+            <button
+                type="button"
+                id="predictBtn"
+                onclick="predictNewsText()"
+            >
+                Predict News Text
+            </button>
+
+
+            <!-- URL Verification Button -->
+            <button
+                type="button"
+                id="verifyBtn"
+                onclick="verifyContent()"
+            >
+                Submit URL
+            </button>
+
+
+            <!-- Result -->
+            <div id="result" aria-live="polite"></div>
+
+        </div>
+
+    </section>
+
+
+    <!-- About Section -->
+    <section class="about" id="about">
+
+        <h2>About Our Project</h2>
+
+        <p>
+            Our AI-based Fake News Detection System helps users
+            identify potentially fake news and misleading videos.
+
+            It uses Machine Learning, Natural Language Processing
+            and evidence-based verification techniques to analyze
+            submitted information.
+        </p>
+
+    </section>
+
+
+    <!-- Footer -->
+    <footer>
+
+        <p>
+            AI Fake News Detection Project | 2026
+        </p>
+
+        <p>
+            Developed using HTML, CSS, JavaScript and Python
+        </p>
+
+    </footer>
+
+
+    <script src="script.js"></script>
+
+</body>
+
+</html>

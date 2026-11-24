@@ -1,9 +1,8 @@
-
 from flask import Flask, jsonify, request, send_from_directory
-from urllib.parse import urlparse
 import os
+
 from fact_checker import extract_article
-from news_detector import predict_news
+from verification_engine import verify_news
 
 
 # ---------------------------------------
@@ -30,20 +29,12 @@ app = Flask(__name__)
 
 @app.route("/")
 def index():
-
-    return send_from_directory(
-        FRONTEND_DIR,
-        "index.html"
-    )
+    return send_from_directory(FRONTEND_DIR, "index.html")
 
 
 @app.route("/<path:filename>")
 def frontend_files(filename):
-
-    return send_from_directory(
-        FRONTEND_DIR,
-        filename
-    )
+    return send_from_directory(FRONTEND_DIR, filename)
 
 
 # ---------------------------------------
@@ -52,9 +43,8 @@ def frontend_files(filename):
 
 @app.route("/api")
 def home():
-
     return jsonify({
-        "project": "AI Fake News Detection",
+        "project": "AI Fake News & Video Verification System",
         "status": "Backend Running Successfully"
     })
 
@@ -65,7 +55,6 @@ def home():
 
 @app.route("/health")
 def health():
-
     return jsonify({
         "status": "OK",
         "message": "Fake News Detection API is working"
@@ -86,14 +75,19 @@ def verify_content():
     url = data.get("url", "")
 
     if content_type not in ["news", "video"]:
-        return jsonify({"error": "Invalid content type"}), 400
+        return jsonify({
+            "error": "Invalid content type"
+        }), 400
 
     if not isinstance(url, str) or not url.strip():
-        return jsonify({"error": "A valid URL is required"}), 400
+        return jsonify({
+            "error": "A valid URL is required"
+        }), 400
 
     url = url.strip()
 
     try:
+
         if content_type == "video":
             return jsonify({
                 "status": "pending",
@@ -102,75 +96,102 @@ def verify_content():
                 "submitted_url": url
             })
 
-        # Extract news article.
         article = extract_article(url)
 
-        # Combine headline and article content.
-        news_text = article["title"] + "\n" + article["article_text"]
+        title = article["title"]
+        article_text = article["article_text"]
 
-        # Run the existing trained model.
-        prediction = predict_news(news_text)
+        verification_result = verify_news(title, article_text)
+
+        if verification_result["status"] != "success":
+            return jsonify({
+                "error": verification_result.get(
+                    "message",
+                    "News verification failed."
+                )
+            }), 500
+
+        prediction = verification_result["ml_prediction"]
 
         return jsonify({
             "status": "success",
             "content_type": "news",
             "platform": platform,
             "submitted_url": url,
-            "title": article["title"],
+            "title": title,
             "word_count": article["word_count"],
-            "result": prediction["prediction"],
+            "result": verification_result["final_prediction"],
+            "decision_basis": verification_result["decision_basis"],
+            "confidence_note": verification_result["confidence_note"],
+            "ml_raw_result": prediction["prediction"],
             "model_used": prediction["model_used"],
-            "probabilities": prediction["probabilities"]
+            "probabilities": prediction["probabilities"],
+            "realtime_search": verification_result["realtime_search"],
+            "evidence_comparison": verification_result["evidence_comparison"],
+            "verification_note": verification_result["verification_note"]
         })
 
     except ValueError as error:
-        return jsonify({"error": str(error)}), 400
+        return jsonify({
+            "error": str(error)
+        }), 400
 
     except Exception as error:
         print("URL Verification Error:", error)
-
         return jsonify({
             "error": "Could not verify this news URL. Please try another article."
         }), 500
 
 
-
-
 # ---------------------------------------
-# MACHINE LEARNING NEWS PREDICTION
+# HYBRID NEWS TEXT / HEADLINE PREDICTION
 # ---------------------------------------
-
 
 @app.route("/api/predict-text", methods=["POST"])
 def predict_text():
 
     data = request.get_json(silent=True) or {}
-
     news_text = data.get("text", "")
 
     if not isinstance(news_text, str) or not news_text.strip():
-
         return jsonify({
             "error": "Please provide valid news text"
         }), 400
 
-    try:
+    cleaned_text = news_text.strip()
+    lines = [line.strip() for line in cleaned_text.splitlines() if line.strip()]
 
-        result = predict_news(news_text)
+    title = lines[0]
+    article_body = "\n".join(lines[1:]) if len(lines) > 1 else ""
+
+    try:
+        verification_result = verify_news(title, article_body)
+
+        if verification_result["status"] != "success":
+            return jsonify({
+                "error": verification_result.get(
+                    "message",
+                    "News verification failed."
+                )
+            }), 500
+
+        ml_pred = verification_result["ml_prediction"]
 
         return jsonify({
             "status": "success",
-            "result": result["prediction"],
-            "model_label": result["model_label"],
-            "model_used": result["model_used"],
-            "word_count": result["word_count"],
-            "probabilities": result["probabilities"]
+            "result": verification_result["final_prediction"],
+            "decision_basis": verification_result["decision_basis"],
+            "confidence_note": verification_result["confidence_note"],
+            "model_label": ml_pred["model_label"],
+            "model_used": ml_pred["model_used"],
+            "word_count": ml_pred["word_count"],
+            "probabilities": ml_pred["probabilities"],
+            "realtime_search": verification_result["realtime_search"],
+            "evidence_comparison": verification_result["evidence_comparison"]
         })
 
     except Exception as error:
-
         print("Prediction Error:", error)
-
         return jsonify({
             "error": str(error)
         }), 500
@@ -181,7 +202,6 @@ def predict_text():
 # ---------------------------------------
 
 if __name__ == "__main__":
-
     app.run(
         host="127.0.0.1",
         port=5000,

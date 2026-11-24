@@ -1,24 +1,11 @@
-
-// Get HTML Elements
-
 const contentType = document.getElementById("contentType");
-
 const platform = document.getElementById("platform");
-
 const urlInput = document.getElementById("url");
-
 const newsText = document.getElementById("newsText");
-
 const verifyBtn = document.getElementById("verifyBtn");
-
 const predictBtn = document.getElementById("predictBtn");
-
 const result = document.getElementById("result");
 
-
-// -------------------------------------
-// 1. Change Platform Options
-// -------------------------------------
 
 contentType.addEventListener("change", function () {
 
@@ -42,10 +29,6 @@ contentType.addEventListener("change", function () {
 });
 
 
-// -------------------------------------
-// 2. Validate URL
-// -------------------------------------
-
 function isValidURL(value) {
 
     try {
@@ -66,9 +49,56 @@ function isValidURL(value) {
 }
 
 
-// -------------------------------------
-// 3. Predict News Using ML Model
-// -------------------------------------
+function buildProofHTML(data, isReal) {
+
+    if (!isReal) {
+        return "";
+    }
+
+    const supporting = data.evidence_comparison?.supporting_evidence || [];
+
+    if (!supporting.length) {
+        return `
+            <div style="margin-top:15px; padding-top:12px; border-top:1px solid rgba(0,0,0,0.12);">
+                <p><b>Published Proof Links:</b> Live source list unavailable.</p>
+            </div>
+        `;
+    }
+
+    const itemsHTML = supporting.map((item) => {
+
+        const title = escapeHTML(item.title || "News Article");
+        const source = escapeHTML(item.source || item.source_domain || "Source");
+        const sim = escapeHTML(item.similarity ?? "");
+        const dateStatus = escapeHTML(item.date_status || "");
+        const rawUrl = item.url || item.source_url || "";
+        const safeUrl = isValidURL(rawUrl) ? escapeHTML(rawUrl) : "";
+
+        const linkHTML = safeUrl
+            ? `<a href="${safeUrl}" target="_blank" rel="noopener noreferrer" style="color:#0f5132; font-weight:bold; text-decoration:underline;">Open Article Link</a>`
+            : `<span>Link not available</span>`;
+
+        return `
+            <li style="margin-bottom:10px; line-height:1.45;">
+                <div><b>${source}</b> ${sim !== "" ? `(${sim}% match)` : ""} ${dateStatus ? `• ${dateStatus}` : ""}</div>
+                <div>${title}</div>
+                <div>${linkHTML}</div>
+            </li>
+        `;
+
+    }).join("");
+
+    return `
+        <div style="margin-top:16px; padding-top:14px; border-top:1px solid rgba(21,128,61,0.35);">
+            <h4 style="margin-bottom:8px;">Published Proof Articles:</h4>
+            <ul style="padding-left:18px; margin:0;">
+                ${itemsHTML}
+            </ul>
+        </div>
+    `;
+
+}
+
 
 async function predictNewsText() {
 
@@ -78,129 +108,58 @@ async function predictNewsText() {
 
     if (!text) {
 
-       
-result.innerHTML = `
-    <div style="
-        background:#e0f2fe;
-        padding:20px;
-        border-radius:10px;
-        margin-top:20px;
-        color:#1e293b;
-    ">
+        result.innerHTML = `
+            <p class="error">
+                Please enter a news headline or article text.
+            </p>
+        `;
 
-        <h3>AI Prediction Result</h3>
-
-        <h2>${escapeHTML(data.result)}</h2>
-
-        <p>
-            <b>Model Used:</b>
-            ${escapeHTML(data.model_used)}
-        </p>
-
-        <p>
-            <b>Words Analyzed:</b>
-            ${data.word_count}
-        </p>
-
-        <h4>Model Probabilities</h4>
-
-        <p>
-            Fake: ${
-                (data.probabilities["0"] * 100).toFixed(2)
-            }%
-        </p>
-
-        <p>
-            Real: ${
-                (data.probabilities["1"] * 100).toFixed(2)
-            }%
-        </p>
-
-        <p>
-            <small>
-                This is an ML classification, not independent
-                verification of the news.
-            </small>
-        </p>
-
-    </div>
-`;
+        return;
 
     }
 
-
     predictBtn.disabled = true;
-
     predictBtn.innerText = "Analyzing News...";
 
-
     result.innerHTML = `
-        <p>Connecting to Machine Learning Model...</p>
+        <p>Checking news & searching live sources...</p>
     `;
-
 
     try {
 
-        const response = await fetch(
-    "/api/predict-text",
-            {
-
-                method: "POST",
-
-                headers: {
-                    "Content-Type": "application/json"
-                },
-
-                body: JSON.stringify({
-
-                    text: text
-
-                })
-
-            }
-        );
-
+        const response = await fetch("/api/predict-text", {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify({
+                text: text
+            })
+        });
 
         const data = await response.json();
 
-
         if (!response.ok) {
-
-            throw new Error(
-                data.error || "Prediction failed"
-            );
-
+            throw new Error(data.error || "Prediction failed");
         }
 
-
-        // Display prediction
-
-        const prediction = data.result;
+        const prediction = data.result || "Unknown";
+        const isReal = prediction.toLowerCase().includes("real");
 
         let resultColor = "#fef3c7";
-
         let textColor = "#92400e";
 
-
-        if (prediction === "Fake News") {
-
-            resultColor = "#fee2e2";
-
-            textColor = "#b91c1c";
-
-        }
-
-        else if (prediction === "Real News") {
-
+        if (isReal) {
             resultColor = "#dcfce7";
-
             textColor = "#15803d";
-
+        } else if (prediction.toLowerCase().includes("fake")) {
+            resultColor = "#fee2e2";
+            textColor = "#b91c1c";
         }
 
+        const proofHTML = buildProofHTML(data, isReal);
 
         result.innerHTML = `
-
             <div style="
                 background:${resultColor};
                 color:${textColor};
@@ -209,47 +168,29 @@ result.innerHTML = `
                 margin-top:20px;
             ">
 
-                <h3>ML Prediction Result</h3>
+                <h3>Verification Result</h3>
 
                 <h2>${escapeHTML(prediction)}</h2>
 
-                <p>
-                    Model Label:
-                    ${escapeHTML(data.model_label)}
-                </p>
+                ${data.decision_basis ? `<p><b>Basis:</b> ${escapeHTML(data.decision_basis)}</p>` : ""}
+                ${data.confidence_note ? `<p>${escapeHTML(data.confidence_note)}</p>` : ""}
 
-                <p>
-                    This result is based on the trained
-                    Machine Learning model.
-                </p>
-
-                <p>
-                    It is a prediction, not independent
-                    verification of the news.
-                </p>
+                ${proofHTML}
 
             </div>
-
         `;
 
-    }
-
-    catch (error) {
+    } catch (error) {
 
         result.innerHTML = `
-
             <p class="error">
                 Error: ${escapeHTML(error.message)}
             </p>
-
         `;
 
-    }
-
-    finally {
+    } finally {
 
         predictBtn.disabled = false;
-
         predictBtn.innerText = "Predict News Text";
 
     }
@@ -257,21 +198,13 @@ result.innerHTML = `
 }
 
 
-// -------------------------------------
-// 4. Submit News or Video URL
-// -------------------------------------
-
 async function verifyContent() {
 
     const type = contentType.value;
-
     const selectedPlatform = platform.value;
-
     const url = urlInput.value.trim();
 
-
     result.innerHTML = "";
-
 
     if (!url) {
 
@@ -285,7 +218,6 @@ async function verifyContent() {
 
     }
 
-
     if (!isValidURL(url)) {
 
         result.innerHTML = `
@@ -298,119 +230,99 @@ async function verifyContent() {
 
     }
 
-
     verifyBtn.disabled = true;
-
     verifyBtn.innerText = "Sending URL...";
-
 
     result.innerHTML = `
         <p>Connecting to Flask Backend...</p>
     `;
 
-
     try {
 
-        const response = await fetch(
-             "/api/verify",
-            {
-
-                method: "POST",
-
-                headers: {
-                    "Content-Type": "application/json"
-                },
-
-                body: JSON.stringify({
-
-                    type: type,
-
-                    platform: selectedPlatform,
-
-                    url: url
-
-                })
-
-            }
-        );
-
+        const response = await fetch("/api/verify", {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify({
+                type: type,
+                platform: selectedPlatform,
+                url: url
+            })
+        });
 
         const data = await response.json();
 
-
         if (!response.ok) {
-
-            throw new Error(
-                data.error || "URL submission failed"
-            );
-
+            throw new Error(data.error || "URL submission failed");
         }
 
+        const statusText = data.result || data.status || "Processed";
+        const isReal = String(statusText).toLowerCase().includes("real");
+
+        let boxBg = "#e0f2fe";
+        let boxColor = "#075985";
+
+        if (isReal) {
+            boxBg = "#dcfce7";
+            boxColor = "#15803d";
+        } else if (String(statusText).toLowerCase().includes("fake")) {
+            boxBg = "#fee2e2";
+            boxColor = "#b91c1c";
+        }
+
+        const proofHTML = buildProofHTML(data, isReal);
 
         result.innerHTML = `
-
             <div style="
-                background:#e0f2fe;
-                color:#075985;
+                background:${boxBg};
+                color:${boxColor};
                 padding:20px;
                 border-radius:10px;
                 margin-top:20px;
             ">
 
-                <h3>URL Received Successfully!</h3>
+                <h3>URL Verification Result</h3>
+
+                ${data.title ? `<p><b>Headline:</b> ${escapeHTML(data.title)}</p>` : ""}
 
                 <p>
-                    <b>Content Type:</b>
-                    ${escapeHTML(data.content_type)}
+                    <b>Content Type:</b> ${escapeHTML(data.content_type ?? type)}
                 </p>
 
                 <p>
-                    <b>Platform:</b>
-                    ${escapeHTML(data.platform)}
+                    <b>Platform:</b> ${escapeHTML(data.platform ?? selectedPlatform)}
                 </p>
 
                 <p>
-                    <b>Status:</b>
-                    ${escapeHTML(data.verification)}
+                    <b>Status:</b> ${escapeHTML(statusText)}
                 </p>
 
-                <p>
-                    URL has been received by the backend.
-                </p>
+                ${data.decision_basis ? `<p><b>Basis:</b> ${escapeHTML(data.decision_basis)}</p>` : ""}
+
+                ${proofHTML}
 
             </div>
-
         `;
 
-    }
-
-    catch (error) {
+    } catch (error) {
 
         result.innerHTML = `
-
             <p class="error">
                 Connection Error:
                 ${escapeHTML(error.message)}
             </p>
-
         `;
 
-    }
-
-    finally {
+    } finally {
 
         verifyBtn.disabled = false;
-
         verifyBtn.innerText = "Submit URL";
 
     }
 
 }
 
-
-// -------------------------------------
-// 5. Safely Display Text
-// -------------------------------------
 
 function escapeHTML(value) {
 
@@ -435,10 +347,6 @@ function escapeHTML(value) {
 
 }
 
-
-// -------------------------------------
-// 6. Initial Message
-// -------------------------------------
 
 console.log(
     "TruthCheck AI Frontend Loaded Successfully!"

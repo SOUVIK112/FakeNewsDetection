@@ -1,4 +1,3 @@
-
 import requests
 import socket
 import ipaddress
@@ -29,7 +28,6 @@ def validate_public_url(url):
 
     hostname = parsed.hostname
 
-    # Reject localhost and local network names.
     if hostname.lower() == "localhost" or hostname.endswith(".local"):
         raise ValueError("Local network URLs are not allowed.")
 
@@ -105,7 +103,7 @@ def download_page(url):
 
 
 def extract_article(url):
-    """Extract the title and readable article text from a news URL."""
+    """Extract the clean headline and readable article text from a news URL."""
 
     validate_public_url(url)
 
@@ -126,16 +124,14 @@ def extract_article(url):
     ]):
         element.decompose()
 
-    # Extract title.
+    # Prefer <h1> first for a cleaner headline without site suffix
     title = ""
+    heading = soup.find("h1")
+    if heading:
+        title = heading.get_text(" ", strip=True)
 
-    if soup.title:
+    if not title and soup.title:
         title = soup.title.get_text(" ", strip=True)
-
-    if not title:
-        heading = soup.find("h1")
-        if heading:
-            title = heading.get_text(" ", strip=True)
 
     # Try to find the main article section.
     article = soup.find("article")

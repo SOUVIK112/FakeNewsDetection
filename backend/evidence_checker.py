@@ -15,6 +15,48 @@ STOP_WORDS = {
 
 TODAY_WORDS = {"today", "tonight", "aj", "ajker"}
 
+# Headlines that debunk a claim rather than report it
+DEBUNK_PATTERNS = [
+    r"fact[\s-]?check", r"\bhoax", r"\bfake\b", r"\bfalse(ly)?\b",
+    r"\bmisleading\b", r"\bdebunk", r"\brumou?rs?\b", r"\bno truth\b",
+    r"\bnot true\b", r"\bmisinformation\b", r"\bdisinformation\b",
+    r"\bdoctored\b", r"\bmorphed\b", r"\bclarif(y|ies|ied)\b",
+    r"\bdenies\b", r"\bdenied\b", r"\bis alive\b", r"\bviral (claim|message|video|post)\b",
+]
+
+RECENT_DAYS = 30
+
+MONTHS = {
+    "january": "jan", "jan": "jan", "february": "feb", "feb": "feb",
+    "march": "mar", "mar": "mar", "april": "apr", "apr": "apr",
+    "may": "may", "june": "jun", "jun": "jun", "july": "jul", "jul": "jul",
+    "august": "aug", "aug": "aug", "september": "sep", "sept": "sep",
+    "sep": "sep", "october": "oct", "oct": "oct", "november": "nov",
+    "nov": "nov", "december": "dec", "dec": "dec",
+}
+
+
+def extract_details(text):
+    """Specific checkable facts in a claim: numbers (1st -> 1, 5,000 -> 5000)
+    and month names. Topic words alone can't confirm these."""
+    if not isinstance(text, str):
+        return set()
+    lowered = text.lower().replace(",", "")
+    details = set()
+    for num in re.findall(r"\b(\d+(?:\.\d+)?)(?:st|nd|rd|th)?\b", lowered):
+        details.add("n:" + num.lstrip("0") if num.strip("0") else "n:0")
+    for word in re.findall(r"[a-z]+", lowered):
+        if word in MONTHS:
+            details.add("m:" + MONTHS[word])
+    return details
+
+
+def is_debunk_headline(text):
+    if not isinstance(text, str):
+        return False
+    lowered = text.lower()
+    return any(re.search(p, lowered) for p in DEBUNK_PATTERNS)
+
 
 def is_today_claim(text):
     if not isinstance(text, str):
@@ -168,6 +210,9 @@ def compare_evidence(original_title, original_text, related_articles):
     supporting = []
     unrelated = []
     outdated_matches = []
+    debunking = []
+
+    claim_details = extract_details(original_title + " " + original_text)
 
     for article in related_articles:
 
@@ -210,6 +255,21 @@ def compare_evidence(original_title, original_text, related_articles):
 
         is_keyword_match = similarity >= 15 or len(common_keywords) >= 3
 
+        # Does this article confirm the claim's specific numbers/dates?
+        article_details = extract_details(article_title)
+        result["confirms_details"] = (
+            not claim_details or claim_details.issubset(article_details)
+        )
+
+        # A fact-check / hoax headline about the same topic is evidence
+        # AGAINST the claim, never support for it.
+        result["is_debunk"] = is_debunk_headline(article_title)
+        if result["is_debunk"] and (
+            similarity >= 10 or len(common_keywords) >= 2
+        ):
+            debunking.append(result)
+            continue
+
         if is_keyword_match:
             age_days = date_info["age_days"]
 
@@ -227,8 +287,22 @@ def compare_evidence(original_title, original_text, related_articles):
         reverse=True
     )
 
+    debunking.sort(key=lambda item: item["similarity"], reverse=True)
+
+    recent_supporting = [
+        item for item in supporting
+        if item["age_days"] is not None and item["age_days"] <= RECENT_DAYS
+    ]
+
+    detail_confirmed = [i for i in supporting if i["confirms_details"]]
+
     return {
         "is_today_claim": today_claim,
+        "claim_details": sorted(d.split(":", 1)[1] for d in claim_details),
+        "detail_confirmed_count": len(detail_confirmed),
+        "debunking_count": len(debunking),
+        "debunking_evidence": debunking,
+        "recent_supporting_count": len(recent_supporting),
         "total_articles": len(related_articles),
         "related_articles": len(supporting),
         "unrelated_articles": len(unrelated),

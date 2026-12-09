@@ -51,11 +51,16 @@ function isValidURL(value) {
 
 function buildProofHTML(data, isReal) {
 
-    if (!isReal) {
+    const debunking = data.evidence_comparison?.debunking_evidence || [];
+    const showDebunk = !isReal && debunking.length > 0;
+
+    if (!isReal && !showDebunk) {
         return "";
     }
 
-    const supporting = data.evidence_comparison?.supporting_evidence || [];
+    const supporting = showDebunk
+        ? debunking
+        : (data.evidence_comparison?.supporting_evidence || []);
 
     if (!supporting.length) {
         return `
@@ -90,7 +95,7 @@ function buildProofHTML(data, isReal) {
 
     return `
         <div style="margin-top:16px; padding-top:14px; border-top:1px solid rgba(21,128,61,0.35);">
-            <h4 style="margin-bottom:8px;">Published Proof Articles:</h4>
+            <h4 style="margin-bottom:8px;">${showDebunk ? "Fact-Checks Debunking This Claim:" : "Published Proof Articles:"}</h4>
             <ul style="padding-left:18px; margin:0;">
                 ${itemsHTML}
             </ul>

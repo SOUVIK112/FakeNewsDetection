@@ -16,13 +16,74 @@ def determine_final_verdict(ml_result, evidence_result, search_status):
         if sim > max_similarity:
             max_similarity = sim
 
-    if related_count >= 1:
+    debunk_count = evidence_result.get("debunking_count", 0)
+    recent_count = evidence_result.get("recent_supporting_count", 0)
+
+    # 1. Fact-checkers / hoax reports on this topic outweigh everything
+    if debunk_count >= 1 and debunk_count >= related_count:
+        top = evidence_result["debunking_evidence"][0]
+        return {
+            "final_prediction": "Fake News",
+            "decision_basis": "Debunked by Fact-Check / News Sources",
+            "confidence_note": (
+                f"Found {debunk_count} report(s) calling this claim fake, "
+                f"false or a hoax (e.g. {top.get('source') or top.get('source_domain')})."
+            )
+        }
+
+    # 2. Claim has a specific number/date that no matching source confirms:
+    #    the topic is real, but the detail is unproven (e.g. wrong birthday)
+    claim_details = evidence_result.get("claim_details", [])
+    if (
+        claim_details
+        and related_count >= 1
+        and evidence_result.get("detail_confirmed_count", 0) == 0
+    ):
+        return {
+            "final_prediction": "Unverified / Likely False Detail",
+            "decision_basis": "Topic Found, Specific Detail Not Confirmed",
+            "confidence_note": (
+                f"Found {related_count} report(s) about this topic, but none "
+                f"confirm the detail(s): {', '.join(claim_details)}. "
+                "Check the exact date/number in a trusted source."
+            )
+        }
+
+    # 3. Real only with solid corroboration: 2+ matching sources,
+    #    or one strong match that the ML model also agrees with
+    strong = related_count >= 2 or (
+        related_count == 1
+        and max_similarity >= 30
+        and ml_prediction != "Fake News"
+    )
+    if strong:
+        if recent_count >= 1:
+            note = (
+                f"Matched {related_count} news report(s), {recent_count} from "
+                f"the last 30 days (top similarity: {max_similarity}%)."
+            )
+            basis = "Verified by Recent News Sources + ML Model"
+        else:
+            note = (
+                f"Matched {related_count} older news report(s) "
+                f"(top similarity: {max_similarity}%). No recent coverage - "
+                "this may be old news being reshared."
+            )
+            basis = "Matches Older News Reports Only"
         return {
             "final_prediction": "Real News",
-            "decision_basis": "Verified by Recent News Sources + ML Model",
+            "decision_basis": basis,
+            "confidence_note": note,
+        }
+
+    if related_count >= 1:
+        return {
+            "final_prediction": "Unverified",
+            "decision_basis": "Weak News Match",
             "confidence_note": (
-                f"Matched {related_count} recent news report(s) online "
-                f"(top similarity: {max_similarity}%)."
+                f"Only {related_count} loosely matching report(s) "
+                f"(top similarity: {max_similarity}%); not enough to confirm. "
+                f"ML model says: {ml_prediction}."
             )
         }
 
